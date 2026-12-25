@@ -397,7 +397,7 @@ const splash=new T.Points(new T.BufferGeometry().setAttribute('position',new T.B
 let wind=0;
 function setTime(i){tod=i;const[n,top,hor,sc,d,si,hi,ex,glowI]=TIME[i];U.top.value.set(top);U.hor.value.set(hor);U.sc.value.set(sc);dir.set(...d).normalize();U.dir.value.copy(dir);
  S.fog.color.set(hor);sun.color.set(sc);sun.intensity=si;hemi.intensity=hi;R.toneMappingExposure=ex;M.win.emissiveIntensity=M.bulb.emissiveIntensity=glowI;stars.visible=i==2;cloudM.color.set(i==2?0x1b2438:i==1?0xffb48a:i==3?0xffe2c4:0xffffff);
- far.children.forEach(m=>{if(m.material.flatShading)m.material.emissive.set(hor).multiplyScalar(.18)});
+ far.children.forEach(m=>{if(m.material&&m.material.flatShading)m.material.emissive.set(hor).multiplyScalar(.18)});
  const[wn,sm,gm,near,fd,co,mist]=WX[wx];for(const q of[U.top,U.hor]){const c=q.value,l=c.r*.3+c.g*.55+c.b*.15;c.lerp(new T.Color(l,l,l*1.08),gm)}U.sc.value.multiplyScalar(1-gm);U.mist.value=mist;
  S.fog.color.copy(U.hor.value);S.fog.near=near;S.fog.far=fd;sun.intensity*=sm;hemi.intensity*=1+gm*.6;cloudM.opacity=co;if(wx)cloudM.color.multiplyScalar(wx==2?.35:.65);stars.visible=i==2&&!wx;
  if(i==3&&!wx){U.mist.value=.2;S.fog.near=40;S.fog.far=420}
@@ -506,7 +506,28 @@ addEventListener('keydown',e=>{if(e.code=='KeyI'&&!e.repeat)engine()});
 const ray=new T.Raycaster();R.domElement.addEventListener('pointerdown',e=>{if(!cab||!eng)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},C);if(ray.intersectObject(hu.m).length)$('#rad').click()});
 // tombol
 let cab=false,auto=false,au=null,osc,gain,rainG;
-$('#cam').onclick=e=>{cab=!cab;$('#cam').classList.toggle('on',cab)};
+// ===== kamera luar bebas + rekam video =====
+const orbit={on:false,putar:false,yaw:Math.PI/2,naik:.18,jarak:7.5};
+{const kv=R.domElement,jari=new Map();kv.style.touchAction='none';
+ const jepit=(v,a,b)=>Math.max(a,Math.min(b,v)),lebar=()=>{const[a,b]=[...jari.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+ kv.addEventListener('pointerdown',e=>{if(!orbit.on)return;kv.setPointerCapture(e.pointerId);jari.set(e.pointerId,[e.clientX,e.clientY])});
+ kv.addEventListener('pointermove',e=>{const q=jari.get(e.pointerId);if(!q)return;const lama=jari.size>1?lebar():0,dx=e.clientX-q[0],dy=e.clientY-q[1];jari.set(e.pointerId,[e.clientX,e.clientY]);
+  if(jari.size>1)orbit.jarak=jepit(orbit.jarak*lama/Math.max(1,lebar()),3.5,30);else{orbit.yaw-=dx*.008;orbit.naik=jepit(orbit.naik+dy*.006,0,1.45)}});
+ for(const n of['pointerup','pointercancel'])kv.addEventListener(n,e=>jari.delete(e.pointerId));
+ kv.addEventListener('wheel',e=>{if(orbit.on)orbit.jarak=jepit(orbit.jarak*(1+e.deltaY*.001),3.5,30)},{passive:true});
+ const kotak=document.createElement('div');kotak.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 190px);z-index:6;display:none;flex-direction:column;gap:6px';document.querySelector('#go').addEventListener('click',()=>kotak.style.display='flex');
+ const tombol=(teks,aksi)=>{const b=document.createElement('button');b.textContent=teks;b.style.cssText='font:700 12px sans-serif;color:#fff;background:#15181dcc;border:1px solid #ffffff55;border-radius:16px;padding:8px 12px;white-space:nowrap';b.onclick=()=>aksi(b);kotak.append(b);return b};
+ let rek=null;
+ const bebas=tombol('Kamera bebas',b=>{orbit.on=!orbit.on;if(orbit.on&&cab)$('#cam').onclick();b.textContent=orbit.on?'Tutup kamera':'Kamera bebas';putar.hidden=!orbit.on;rekam.hidden=!orbit.on&&!rek;snap=true});
+ const putar=tombol('Putar otomatis',b=>{orbit.putar=!orbit.putar;b.textContent=orbit.putar?'Stop putar':'Putar otomatis'});
+ const rekam=tombol('● Rekam',b=>{if(rek){rek.stop();return}
+  if(!window.MediaRecorder||!kv.captureStream){b.textContent='Pakai perekam layar HP';return}
+  const jenis=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),potong=[],aliran=kv.captureStream(30);
+  rek=new MediaRecorder(aliran,{mimeType:jenis,videoBitsPerSecond:8e6});rek.ondataavailable=e=>potong.push(e.data);
+  rek.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(potong,{type:jenis}));a.download='LintasNusantara-'+Date.now()+(jenis.includes('mp4')?'.mp4':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);aliran.getTracks().forEach(t=>t.stop());rek=null;b.textContent='● Rekam';rekam.hidden=!orbit.on};
+  rek.start();b.textContent='■ Stop & simpan'});
+ putar.hidden=rekam.hidden=true;document.body.append(kotak);orbit.panel=kotak}
+$('#cam').onclick=e=>{cab=!cab;if(cab&&orbit.on)orbit.panel.firstChild.click();$('#cam').classList.toggle('on',cab)};
 $('#auto').onclick=e=>{auto=!auto;$('#auto').classList.toggle('on',auto)};
 let sound=false,muted=false;$('#snd').onclick=e=>{sound=!sound;muted=!sound;$('#snd').classList.toggle('on',sound);
  if(!au){au=new AudioContext();gain=au.createGain();gain.gain.value=0;osc=buatMesin(au,gain);
@@ -549,13 +570,14 @@ function loop(t){if(paused&&!first){last=t;R.render(S,C);requestAnimationFrame(l
  const off=x-rx(z);const lo=tol?-4.3:-4.7,hi=tol?5.6:4.7;if(off<lo||off>hi){x=rx(z)+(off<lo?lo:hi);v*=1-dt*1.2;h+=(road-h)*Math.min(1,dt*3)}
  if(z<0){z=0;v=0}putar(rodaSaya,arah*v*dt);if(tol){lalu(dt);gerakPalang(dt)}stream(z);
  const y=ry(z),slope=(ry(z+1.4)-ry(z-1.4))/2.8;
- car.position.set(x,y,z);car.rotation.set(-Math.atan(slope*Math.cos(h-road)),h,0);car.updateMatrixWorld();
+ car.position.set(x,y,z);car.rotation.set(-Math.atan(slope*Math.cos(h-road)),h,0);bayangSaya.scale.set(KENDARAAN[pilih].len>6?3.3:2.5,1,KENDARAAN[pilih].len*1.2);car.updateMatrixWorld();
  for(const w of wheels){w.spin.rotation.x-=arah*v*dt/.36;if(w.front)w.piv.rotation.y=st*.45}
  if(steerW)steerW.quaternion.setFromAxisAngle(axis,st*2.2);
  
  for(const w of wheels)w.piv.visible=!cab;
  if(cab){if(spionTengah){const px=C.aspect<1?-.2:.01;spionTengah.position.set(px,1.615,.86);spionTengah.rotation.set(.08,Math.atan2(-.41-px,.1-.86),0,'YXZ');spionTengah.visible=true}C.position.copy(car.localToWorld(tmp.set(-.41,1.45,.1)));C.lookAt(car.localToWorld(look.set(-.3,.86,6)));if(pilih){const k=KENDARAAN[pilih];C.position.copy(car.localToWorld(tmp.set(0,k.tinggi*.78,k.len/2+.2)));C.lookAt(car.localToWorld(look.set(0,k.tinggi*.55,k.len/2+9)))}snap=true;first=false}
  else{const far_=(C.aspect<1?8.5:7.2)*kj*Math.max(1,KENDARAAN[pilih].len/5.2);tmp.set(x-Math.sin(h)*far_,y+3*kt+Math.max(0,KENDARAAN[pilih].tinggi-1.9),z-Math.cos(h)*far_);if(first||snap){camP.copy(tmp);first=snap=false}camP.lerp(tmp,1-Math.exp(-dt*(7+v*.3)));C.position.copy(camP);C.lookAt(x+Math.sin(h)*5,y+1,z+Math.cos(h)*5)}
+ if(orbit.on&&!cab){if(orbit.putar)orbit.yaw+=dt*.35;const a=h+orbit.yaw,d=orbit.jarak*Math.max(1,KENDARAAN[pilih].len/5.2),m=d*Math.cos(orbit.naik);C.position.set(x-Math.sin(a)*m,y+.7+d*Math.sin(orbit.naik),z-Math.cos(a)*m);C.lookAt(x,y+.9,z);snap=true}
  far.position.set(C.position.x,gunung?C.position.y-6:0,C.position.z);
  {const w=gunung?Math.max(0,Math.min(1,Math.min(urut(z)-33000,47000-urut(z))/300)):tol?0:1;
   for(const m of gunungApi){m.visible=w>0;m.position.y=(w-1)*420}bromo.visible=gunung&&w>0;bromo.position.y=(w-1)*420}
@@ -939,6 +961,15 @@ function setScene(n){const p=n=='pantai';pantai=p;tol=n=='tol';gunung=n=='gunung
  for(const b of document.querySelectorAll('.lintas button'))b.setAttribute('aria-pressed',b.dataset.s==lintas)}
 for(const b of document.querySelectorAll('.lintas button'))b.onclick=()=>{if(b.dataset.s!=lintas)setScene(b.dataset.s)};
 // ===== garasi & lalu lintas =====
+// bayangan kontak di bawah kendaraan (tetap ada saat malam) dan lampu kendaraan lain
+const bulat=stops=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);stops.forEach(([t,w])=>r.addColorStop(t,w));g.fillStyle=r;g.fillRect(0,0,64,64);return new T.CanvasTexture(c)};
+const alasK=(tx,opsi)=>{const m=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,...opsi}));m.position.y=.02;return m};
+const bayangTx=bulat([[0,'rgba(0,0,0,.75)'],[.6,'rgba(0,0,0,.55)'],[1,'rgba(0,0,0,0)']]),cahayaTx=bulat([[0,'rgba(255,255,255,1)'],[.3,'rgba(255,255,255,.6)'],[1,'rgba(255,255,255,0)']]);
+const kilau=(warna,x,y,z,sk)=>{const q=new T.Sprite(new T.SpriteMaterial({map:cahayaTx,color:warna,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));q.position.set(x,y,z);q.scale.set(sk,sk,1);return q};
+const bayangSaya=alasK(bayangTx);car.add(bayangSaya);
+function hiasi(a){const besar=a.len>6,l=besar?2.5:1.85,d=a.len/2,y=besar?1.05:.75,b=alasK(bayangTx);b.scale.set(l*1.35,1,a.len*1.2);
+ a.lampu=new T.Group();for(const x of[-l*.33,l*.33])a.lampu.add(kilau(0xfff1cc,x,y,d+.08,1.1),kilau(0xff1a0a,x,y+.1,-d-.08,.75));
+ const sorot=alasK(cahayaTx,{color:0xffdf9e,opacity:.35,blending:T.AdditiveBlending});sorot.scale.set(l*2,1,9);sorot.position.set(0,.04,d+4.5);a.lampu.add(sorot);a.o.add(b,a.lampu)}
 // palang gerbang tol terbuka otomatis saat ada kendaraan di lajurnya
 function gerakPalang(dt){for(let i=PALANG.length-1;i>=0;i--){const p=PALANG[i];if(!p.m.parent||!p.m.parent.parent){PALANG.splice(i,1);continue}
  const dekat=(vz,vx,arah)=>{const d=(p.z-vz)*arah;return d>-7&&d<24&&Math.abs(vx-p.u)<2},
@@ -965,7 +996,7 @@ function lalu(dt){const me=KENDARAAN[pilih].len;
    const dz=a.z-z,du=x-rx(z)-a.u,perlu=(a.len+me)/2;
    if(Math.abs(du)<2&&Math.abs(dz)<perlu){if(gigi=='R'&&dz<0){z=a.z+perlu;v=0}else if(dz>0&&dz>perlu-1.6){z=a.z-perlu;v=Math.min(v,a.v)}else if(Math.abs(dz)<perlu-1.6){x=rx(z)+a.u+(du<0?-2:2);v*=.97}}
   }else{a.z-=a.vt*dt;if(a.z<z-40){gantiModel(a);a.z+=330+Math.random()*30}else if(a.z>z+380)a.z-=330}
-  putar(a.roda,(a.arah>0?a.v:a.vt)*dt);a.o.position.set(rx(a.z)+a.u,ry(a.z),a.z);a.o.rotation.y=Math.atan((rx(a.z+1)-rx(a.z-1))/2)+(a.arah>0?0:Math.PI);a.o.visible=tol&&a.z-z<230&&z-a.z<60}}
+  putar(a.roda,(a.arah>0?a.v:a.vt)*dt);a.o.position.set(rx(a.z)+a.u,ry(a.z),a.z);a.o.rotation.y=Math.atan((rx(a.z+1)-rx(a.z-1))/2)+(a.arah>0?0:Math.PI);a.o.visible=tol&&a.z-z<230&&z-a.z<60;a.lampu.visible=tod==1||tod==2||wx>0}}
 // cat bodi bawaan untuk model tanpa tekstur warna yang benar
 const BODI={'BMW i7':[0x1f3157,/^M_2023_BMW_i7_(0000|Black_Sapphire|Sparkling_Copper|crp|Matte__FF)(?!.*trans)/],'Land Cruiser':[0xecebe6,/^Paint$/],'Bus Jetbus HDD':[0xd8342c,/^BODI$/]};
 function catAwal(nama,mt){const b=BODI[nama],n=mt.name;
@@ -1036,7 +1067,7 @@ const muatData=async()=>{};
    else obj=pisahRoda(obj,len>6?.55:.34);
    antre.push({obj:pasangPlat(obj,len),len});if(len<5.5)PARKIR.push(obj.clone(true))}}catch(e){console.warn('model gagal paket',e)}}
  hasil.forEach((h,i)=>{const k=KENDARAAN[h],o=k.obj.clone(true);catLalu(o,i);antre.splice(i*4+2,0,{obj:pasangPlat(o,k.len),len:k.len})});
- const siapkan=(a,m)=>{a.o=m.obj;a.len=m.len;a.roda=cariRoda(a.o);a.vt=(m.len>6?17:22)+Math.random()*5;a.o.visible=false;S.add(a.o);return a};
+ const siapkan=(a,m)=>{a.o=m.obj;a.len=m.len;a.roda=cariRoda(a.o);a.vt=(m.len>6?17:22)+Math.random()*5;a.o.visible=false;hiasi(a);S.add(a.o);return a};
  // kendaraan yang sudah tertinggal ditukar dengan yang lain dari antrean
  gantiModel=a=>{if(!antre.length)return;S.remove(a.o);antre.push({obj:a.o,len:a.len});siapkan(a,antre.shift())};
  {const n=antre.length,urut=antre.map((_,i)=>antre[(i*11+9)%n]);if(n%11)antre.splice(0,n,...urut)}
