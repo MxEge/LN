@@ -333,7 +333,7 @@ const setCam=(j,t_)=>{kj=Math.max(.6,Math.min(2.3,j));kt=Math.max(.45,Math.min(2
 setCam(kj,kt);
 $('#cjar').oninput=e=>setCam(e.target.value/100,kt);$('#ctin').oninput=e=>setCam(kj,e.target.value/100);$('#creset').onclick=()=>setCam(1,1);
 $('#zoom').addEventListener?.('pointerdown',e=>e.stopPropagation());
-$('#zm').onclick=()=>{const p=$('#zoom');p.hidden=!p.hidden;$('#zm').classList.toggle('on',!p.hidden);if(!p.hidden){$('#panel').hidden=$('#radio').hidden=true;if(cab)$('#cam').onclick()}};
+$('#zm').onclick=()=>{const p=$('#zoom');p.hidden=!p.hidden;$('#zm').classList.toggle('on',!p.hidden);if(!p.hidden){$('#panel').hidden=$('#radio').hidden=true;if(cab)setKamera(0)}};
 addEventListener('wheel',e=>setCam(kj*(e.deltaY>0?1.08:.93),kt),{passive:true});
 // spidometer & gps
 const sg=$('#spd').getContext('2d'),mg=$('#map').getContext('2d');sg.scale(2,2);mg.scale(2,2);
@@ -515,19 +515,20 @@ const orbit={on:false,putar:false,yaw:Math.PI/2,naik:.18,jarak:7.5};
   if(jari.size>1)orbit.jarak=jepit(orbit.jarak*lama/Math.max(1,lebar()),3.5,30);else{orbit.yaw-=dx*.008;orbit.naik=jepit(orbit.naik+dy*.006,0,1.45)}});
  for(const n of['pointerup','pointercancel'])kv.addEventListener(n,e=>jari.delete(e.pointerId));
  kv.addEventListener('wheel',e=>{if(orbit.on)orbit.jarak=jepit(orbit.jarak*(1+e.deltaY*.001),3.5,30)},{passive:true});
- const kotak=document.createElement('div');kotak.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 190px);z-index:6;display:none;flex-direction:column;gap:6px';document.querySelector('#go').addEventListener('click',()=>kotak.style.display='flex');
+ const kotak=document.createElement('div');kotak.style.cssText='position:fixed;left:70px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:6;display:none;gap:6px';document.querySelector('#go').addEventListener('click',()=>kotak.style.display='flex');
  const tombol=(teks,aksi)=>{const b=document.createElement('button');b.textContent=teks;b.style.cssText='font:700 12px sans-serif;color:#fff;background:#15181dcc;border:1px solid #ffffff55;border-radius:16px;padding:8px 12px;white-space:nowrap';b.onclick=()=>aksi(b);kotak.append(b);return b};
  let rek=null;
- const bebas=tombol('Kamera bebas',b=>{orbit.on=!orbit.on;if(orbit.on&&cab)$('#cam').onclick();b.textContent=orbit.on?'Tutup kamera':'Kamera bebas';putar.hidden=!orbit.on;rekam.hidden=!orbit.on&&!rek;snap=true});
- const putar=tombol('Putar otomatis',b=>{orbit.putar=!orbit.putar;b.textContent=orbit.putar?'Stop putar':'Putar otomatis'});
+ orbit.set=v=>{orbit.on=v;putar.hidden=!v;rekam.hidden=!v&&!rek;snap=true};
+ const putar=tombol('\u27f3 Putar',b=>{orbit.putar=!orbit.putar;b.textContent=orbit.putar?'\u25a0 Putar':'\u27f3 Putar'});
  const rekam=tombol('● Rekam',b=>{if(rek){rek.stop();return}
   if(!window.MediaRecorder||!kv.captureStream){b.textContent='Pakai perekam layar HP';return}
   const jenis=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),potong=[],aliran=kv.captureStream(30);
   rek=new MediaRecorder(aliran,{mimeType:jenis,videoBitsPerSecond:8e6});rek.ondataavailable=e=>potong.push(e.data);
   rek.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(potong,{type:jenis}));a.download='LintasNusantara-'+Date.now()+(jenis.includes('mp4')?'.mp4':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);aliran.getTracks().forEach(t=>t.stop());rek=null;b.textContent='● Rekam';rekam.hidden=!orbit.on};
-  rek.start();b.textContent='■ Stop & simpan'});
+  rek.start();b.textContent='■ Simpan'});
  putar.hidden=rekam.hidden=true;document.body.append(kotak);orbit.panel=kotak}
-$('#cam').onclick=e=>{cab=!cab;if(cab&&orbit.on)orbit.panel.firstChild.click();$('#cam').classList.toggle('on',cab)};
+const setKamera=m=>{cab=m==1;orbit.set(m==2);$('#cam').classList.toggle('on',m>0)};
+$('#cam').onclick=e=>setKamera(((orbit.on?2:+cab)+1)%3)
 $('#auto').onclick=e=>{auto=!auto;$('#auto').classList.toggle('on',auto)};
 let sound=false,muted=false;$('#snd').onclick=e=>{sound=!sound;muted=!sound;$('#snd').classList.toggle('on',sound);
  if(!au){au=new AudioContext();gain=au.createGain();gain.gain.value=0;osc=buatMesin(au,gain);
@@ -606,7 +607,7 @@ const BGM=[
 'audio/suara3.mp3',
 'audio/suara4.mp3'];
 // pilihan: -1 bergantian, 0-2 satu lagu diulang, 3 tanpa BGM
-let bgmPick=-1,bgmI=0;const bgm=new Audio(BGM[0]);bgm.volume=.35;
+let bgmPick=-1,bgmI=0;const bgm=new Audio();bgm.preload='none';bgm.src=BGM[0];bgm.volume=.35;
 function pickBgm(p){bgmPick=p;const i=p>=0&&p<3?p:p<0?bgmI:-1;if(i>=0&&i!=bgmI){bgmI=i;bgm.src=BGM[i]}bgm.loop=p>=0;store('bgm',p)}
 function syncBgm(){if(au&&sound&&!paused&&!document.hidden&&au.state!='running')au.resume();bgm.volume=!startSfx.paused&&!startSfx.ended?.04:eng?.2:.35;const awal=!$('#start').hidden,want=bgmPick!=3&&!muted&&(awal||!paused)&&station<0&&!document.hidden;if(want&&bgm.paused)bgm.play().then(()=>{$('#bgmhint').hidden=true}).catch(()=>{if(bgm.paused&&awal)$('#bgmhint').hidden=false});else if(!want&&!bgm.paused)bgm.pause()}
 bgm.onended=()=>{bgmI=(bgmI+1)%BGM.length;bgm.src=BGM[bgmI];syncBgm()};
@@ -1042,10 +1043,11 @@ function pasangPlat(obj,len){const acak=n=>Math.floor(Math.random()*n),huruf=()=
  for(const sisi of[1,-1]){let kena=null;for(const y of niaga?[.95,.8,1.15,1.35,.65]:[.6,.72,.5,.85,1]){sinar.set(p.set(0,y,sisi*(len/2+2)),arah.set(0,0,-sisi));const h_=sinar.intersectObject(obj,true)[0];if(h_&&Math.abs(h_.point.z)>len*.3){kena=h_.point;break}}
   const m=new T.Mesh(new T.PlaneGeometry(niaga?.62:.48,niaga?.19:.15),mat);m.position.set(0,kena?kena.y:.7,(kena?kena.z:sisi*len/2)+sisi*.035);m.rotation.y=sisi>0?0:Math.PI;obj.add(m)}
  return obj}
-const muatData=async()=>{};
+// model garasi dan lalu lintas (besar) diunduh di belakang layar setelah game siap
+const muatData=src=>new Promise(ok=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=ok;document.body.append(e)});
 (async()=>{const hasil=[];
- await muatData('data/kendaraan.js');await muatData('data/lalulintas.js');
- for(const[nama,len,putar,b64]of GLB){try{
+ await Promise.all([muatData('js/08.js'),muatData('js/09.js')]);
+ for(const[nama,len,putar,b64]of(typeof GLB=='undefined'?[]:GLB)){try{
   const buf=await new Response(new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const g=await new Promise((ok,no)=>new T.GLTFLoader().parse(buf,'',ok,no)),m=g.scene,dalam=new T.Group(),obj=new T.Group();
   m.rotation.y=putar;dalam.add(m);dalam.updateMatrixWorld(true);
@@ -1054,7 +1056,7 @@ const muatData=async()=>{};
   obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.material.metalness=Math.min(o.material.metalness,.15);o.material.roughness=Math.max(o.material.roughness,.42);catAwal(nama,o.material);o.material.side=T.DoubleSide}});
   hasil.push(KENDARAAN.length);KENDARAAN.push({nama,len,tinggi:uk.y*sk,obj:pisahRoda(obj,RODA[nama])})}catch(e){console.warn('model gagal',nama,e)}}
  const antre=[];
- for(const[panjang,b64]of PAKET){try{
+ for(const[panjang,b64]of(typeof PAKET=='undefined'?[]:PAKET)){try{
   const buf=await new Response(new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const g=await new Promise((ok,no)=>new T.GLTFLoader().parse(buf,'',ok,no));
   for(const m of[...g.scene.children]){const len=panjang[+m.name.slice(1)];if(!len)continue;
@@ -1081,7 +1083,7 @@ setScene(store('scene'));
   nama.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{if(aktif()!=i)pilihNya(i);segar()};d.append(b);daftar.push([b,aktif,i])});menu.insertBefore(d,$('#cam'))},
  segar=()=>{for(const[b,aktif,i]of daftar)b.setAttribute('aria-pressed',aktif()==i)},
  besar=t=>t[0].toUpperCase()+t.slice(1);
- baris('Kamera',['Luar','Kokpit'],()=>+cab,()=>$('#cam').onclick());
+ baris('Kamera',['Luar','Kokpit','Bebas'],()=>orbit.on?2:+cab,i=>setKamera(i));
  baris('Waktu',TIME.map(t=>besar(t[0])),()=>tod,i=>setTime(i));
  baris('Cuaca',WX.map(w=>besar(w[0])),()=>wx,i=>{while(wx!=i)nextWx()});
  {const d=document.createElement('div');d.className='atur';
