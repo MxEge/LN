@@ -212,11 +212,16 @@ const car=new T.Group(),model=new T.Group(),holder=new T.Group();car.rotation.or
 holder.rotation.y=Math.PI;holder.scale.setScalar(.01);model.position.set(8.2,.6,-30);
 const paint={body:[0xd9dde1,.55],kaca:[0x274250,.9,.28],kaca_lampu:[0xddeeff,.9,.3],lampu:[0xfff6d0,.6],lampu_merah:[0xb3121b,.4],ban:[0x17181a,0],velg:[0xbfc3c8,.7],karet:[0x1b1c1e,0],metal:[0xc4c8cc,.8]};
 const parts={},bodyM=[];
+// lensa lampu depan menyala dari dalam: DRL di lensa atas, lampu utama di lensa bawah
+const uDrl={value:0},uUtama={value:0};
+const lensa=(m,kuat)=>{m.onBeforeCompile=sh=>{sh.uniforms.uDrl=uDrl;sh.uniforms.uUtama=uUtama;
+ sh.vertexShader='varying vec3 vLensa;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLensa=position;');
+ sh.fragmentShader='uniform float uDrl,uUtama;varying vec3 vLensa;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(vLensa.z<-70.0)totalEmissiveRadiance+=vec3(1.0,0.93,0.78)*'+kuat+'*(vLensa.y>25.0&&vLensa.y<85.4?uUtama:uDrl);')};m.customProgramCacheKey=()=>'lensa'+kuat};
 for(const d of CAR.g){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(Float32Array.from(dec(d.p,d.w==2?Int16Array:Int32Array),v=>v/100),3));
  geo.setAttribute('normal',new T.BufferAttribute(dec(d.n,Int8Array),3,true));geo.setIndex(new T.BufferAttribute(dec(d.i,Uint32Array),1));
  const q=paint[d.mat],c=CAR.cols[d.mat];
  const mat=new (d.mat=='body'?T.MeshPhysicalMaterial:T.MeshStandardMaterial)({color:q?q[0]:new T.Color(c[0]/255,c[1]/255,c[2]/255).convertSRGBToLinear(),metalness:d.mat=='body'?.45:d.mat=='velg'||d.mat=='metal'?.9:0,roughness:q?.[1]?.3:.75,...(d.mat=='body'&&{clearcoat:1,clearcoatRoughness:.08}),forceSinglePass:true,side:T.DoubleSide,transparent:!!q?.[2],opacity:q?.[2]??1,depthWrite:!q?.[2]});
- const me=new T.Mesh(geo,mat);if(d.mat=='body')bodyM.push(mat);me.castShadow=!q?.[2]&&d.part=='body'&&['body','karet','metal','lampu','lampu_merah'].includes(d.mat);me.receiveShadow=true;(parts[d.part]??=[]).push(me)}
+ const me=new T.Mesh(geo,mat);if(d.mat=='body')bodyM.push(mat);if(d.mat=='lampu')lensa(mat,'1.6');if(d.mat=='kaca_lampu')lensa(mat,'0.9');me.castShadow=!q?.[2]&&d.part=='body'&&['body','karet','metal','lampu','lampu_merah'].includes(d.mat);me.receiveShadow=true;(parts[d.part]??=[]).push(me)}
 const wheels=[];let steerW;
 for(const[n,ms]of Object.entries(parts)){if(n=='body'){model.add(...ms);continue}
  const box=new T.Box3();ms.forEach(m=>{m.geometry.computeBoundingBox();box.union(m.geometry.boundingBox)});const c=box.getCenter(new T.Vector3());
@@ -373,9 +378,9 @@ const gc=document.createElement('canvas');gc.width=gc.height=64;{const x=gc.getC
 const glowT=new T.CanvasTexture(gc);
 const glow=(c,x,y,z,s)=>{const m=new T.Sprite(new T.SpriteMaterial({map:glowT,color:c,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));m.position.set(x,y,z);m.scale.setScalar(s);m.visible=false;car.add(m);return m};
 const pair=(c,x,y,z,s)=>[glow(c,x,y,z,s),glow(c,-x,y,z,s)];
-const gKota=[...pair(0xdfeaff,.72,1.04,2.1,.22),...pair(0xff2010,.66,1.3,-2.29,.28)],gDekat=pair(0xfff0c8,.7,.9,2.18,.55),gJauh=pair(0xcfe4ff,.6,.88,2.2,1.1),
+const gKota=[...pair(0xdfeaff,.7,.98,2.06,.14),...pair(0xff2010,.66,1.3,-2.29,.28)],gDekat=pair(0xfff0c8,.79,.75,2.14,.36),gJauh=pair(0xe4efff,.76,.66,2.08,.7),
 gRem=[...pair(0xff1500,.66,1.34,-2.32,.75),glow(0xff1500,0,1.62,-2.2,.3)],seinL=[glow(0xff9000,.86,.92,2.12,.55),glow(0xff9000,.84,1.18,-2.3,.55),glow(0xff9000,1.08,1.16,.95,.25)],seinR=[glow(0xff9000,-.86,.92,2.12,.55),glow(0xff9000,-.84,1.18,-2.3,.55),glow(0xff9000,-1.08,1.16,.95,.25)];
-const beam=new T.SpotLight(0xfff0d0,0,45,.55,.6,1),tail=new T.PointLight(0xff1500,0,9);beam.position.set(0,.95,2.2);beam.target.position.set(0,0,14);tail.position.set(0,1,-2.8);car.add(beam,beam.target,tail);
+const beam=new T.SpotLight(0xfff0d0,0,45,.55,.6,1),tail=new T.PointLight(0xff1500,0,9);beam.position.set(0,.74,2.2);beam.target.position.set(0,0,14);tail.position.set(0,1,-2.8);car.add(beam,beam.target,tail);
 const on={kota:false,dekat:false,jauh:false};let sein=0,blinkPrev=false,eng=false,engAt=0;
 const autoLamp=()=>{on.kota=on.dekat=eng&&(tod==1||tod==2||wx>0);on.jauh=false;paintBtn()};
 const paintBtn=()=>{for(const k in on)$('#'+k).classList.toggle('on',on[k]);$('#sl').classList.toggle('on',sein==1);$('#sr').classList.toggle('on',sein==-1);$('#hz').classList.toggle('on',sein==2)};
@@ -588,7 +593,7 @@ function loop(t){if(paused&&!first){last=t;R.render(S,C);requestAnimationFrame(l
  if(gunung)for(const q of chunks.values()){const p=q.userData.palang;if(p){const jarak=p.userData.z-z;p.rotation.z+=((jarak<22&&jarak>-9?-1.45:0)-p.rotation.z)*Math.min(1,dt*4)}}
  sun.target.position.set(x,y,z);sun.position.copy(dir).multiplyScalar(100).add(sun.target.position);
  const blink=sein!=0&&t%700<350,show=(a,v)=>a.forEach(s=>s.visible=v);
- show(gKota,on.kota);show(gDekat,on.dekat);show(gJauh,on.jauh);show(gRem,brk);show(seinL,blink&&(sein==1||sein==2));show(seinR,blink&&(sein==-1||sein==2));
+ show(gKota,on.kota);show(gDekat,on.dekat);show(gJauh,on.jauh);uDrl.value=on.kota||on.dekat||on.jauh?.8:0;uUtama.value=on.jauh?1.5:on.dekat?1:0;for(const k of[...gDekat,...gJauh])k.material.opacity=.6;show(gRem,brk);show(seinL,blink&&(sein==1||sein==2));show(seinR,blink&&(sein==-1||sein==2));
  beam.intensity=on.jauh?5:on.dekat?3:0;beam.distance=on.jauh?130:45;beam.angle=on.jauh?.42:.6;beam.target.position.set(0,on.jauh?.8:0,on.jauh?40:14);tail.intensity=brk?2.5:on.kota&&tod?.6:0;
  if(au&&sound&&sein&&blink!=blinkPrev){const o=au.createOscillator(),g=au.createGain();o.frequency.value=blink?1500:1100;g.gain.value=.05;o.connect(g).connect(au.destination);o.start();o.stop(au.currentTime+.03)}blinkPrev=blink;
  if(t-hudT>66){hudT=t;dash(v*3.6);gps(x,z,h)}cockpit(t,v*3.6,blink);$('#km').textContent=tol?infoTol(z):(dist/1000).toFixed(1).replace('.',',')+' km';
@@ -1049,7 +1054,7 @@ function pasangPlat(obj,len){const acak=n=>Math.floor(Math.random()*n),huruf=()=
 // model garasi dan lalu lintas (besar) diunduh di belakang layar setelah game siap
 const muatData=src=>new Promise(ok=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=ok;document.body.append(e)});
 (async()=>{const hasil=[];
- await Promise.all([muatData('js/08.js?v=5'),muatData('js/09.js?v=5')]);
+ await Promise.all([muatData('js/08.js?v=6'),muatData('js/09.js?v=6')]);
  for(const[nama,len,putar,b64]of(typeof GLB=='undefined'?[]:GLB)){try{
   const buf=await new Response(new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const g=await new Promise((ok,no)=>new T.GLTFLoader().parse(buf,'',ok,no)),m=g.scene,dalam=new T.Group(),obj=new T.Group();
