@@ -516,16 +516,19 @@ const orbit={on:false,putar:false,yaw:Math.PI/2,naik:.18,jarak:7.5};
  for(const n of['pointerup','pointercancel'])kv.addEventListener(n,e=>jari.delete(e.pointerId));
  kv.addEventListener('wheel',e=>{if(orbit.on)orbit.jarak=jepit(orbit.jarak*(1+e.deltaY*.001),3.5,30)},{passive:true});
  const kotak=document.createElement('div');kotak.style.cssText='position:fixed;left:70px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:6;display:none;gap:6px';document.querySelector('#go').addEventListener('click',()=>kotak.style.display='flex');
- const tombol=(teks,aksi)=>{const b=document.createElement('button');b.textContent=teks;b.style.cssText='font:700 12px sans-serif;color:#fff;background:#15181dcc;border:1px solid #ffffff55;border-radius:16px;padding:8px 12px;white-space:nowrap';b.onclick=()=>aksi(b);kotak.append(b);return b};
+ const ikon=d=>'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+ const IKON_PUTAR=ikon('<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/>'),IKON_REKAM=ikon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="#ff3b30" stroke="none"/>'),IKON_STOP=ikon('<circle cx="12" cy="12" r="9"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="#ff3b30" stroke="none"/>');
+ const tombol=(isi,label,aksi)=>{const b=document.createElement('button');b.innerHTML=isi;b.title=label;b.setAttribute('aria-label',label);b.style.cssText='width:46px;height:46px;line-height:0;text-align:center;color:#fff;background:#15181ddd;border:2px solid #b9bcc2;border-radius:12px;padding:0';b.onclick=()=>aksi(b);kotak.append(b);return b};
  let rek=null;
- orbit.set=v=>{orbit.on=v;putar.hidden=!v;rekam.hidden=!v&&!rek;snap=true};
- const putar=tombol('\u27f3 Putar',b=>{orbit.putar=!orbit.putar;b.textContent=orbit.putar?'\u25a0 Putar':'\u27f3 Putar'});
- const rekam=tombol('● Rekam',b=>{if(rek){rek.stop();return}
+ const letak=()=>{const r=$('#pbtn').getBoundingClientRect();if(r.width){kotak.style.left=r.right+10+'px';kotak.style.top=r.top+(r.height-46)/2+'px'}};addEventListener('resize',()=>setTimeout(letak,200));
+ orbit.set=v=>{letak();orbit.on=v;putar.hidden=!v;rekam.hidden=!v&&!rek;snap=true};
+ const putar=tombol(IKON_PUTAR,'Putar otomatis',b=>{orbit.putar=!orbit.putar;b.style.borderColor=orbit.putar?'#ffc233':'#b9bcc2'});
+ const rekam=tombol(IKON_REKAM,'Rekam video',b=>{if(rek){rek.stop();return}
   if(!window.MediaRecorder||!kv.captureStream){b.textContent='Pakai perekam layar HP';return}
   const jenis=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),potong=[],aliran=kv.captureStream(30);
   rek=new MediaRecorder(aliran,{mimeType:jenis,videoBitsPerSecond:8e6});rek.ondataavailable=e=>potong.push(e.data);
-  rek.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(potong,{type:jenis}));a.download='LintasNusantara-'+Date.now()+(jenis.includes('mp4')?'.mp4':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);aliran.getTracks().forEach(t=>t.stop());rek=null;b.textContent='● Rekam';rekam.hidden=!orbit.on};
-  rek.start();b.textContent='■ Simpan'});
+  rek.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(potong,{type:jenis}));a.download='LintasNusantara-'+Date.now()+(jenis.includes('mp4')?'.mp4':'.webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);aliran.getTracks().forEach(t=>t.stop());rek=null;b.innerHTML=IKON_REKAM;rekam.hidden=!orbit.on};
+  rek.start();b.innerHTML=IKON_STOP});
  putar.hidden=rekam.hidden=true;document.body.append(kotak);orbit.panel=kotak}
 const setKamera=m=>{cab=m==1;orbit.set(m==2);$('#cam').classList.toggle('on',m>0)};
 $('#cam').onclick=e=>setKamera(((orbit.on?2:+cab)+1)%3)
@@ -1046,7 +1049,7 @@ function pasangPlat(obj,len){const acak=n=>Math.floor(Math.random()*n),huruf=()=
 // model garasi dan lalu lintas (besar) diunduh di belakang layar setelah game siap
 const muatData=src=>new Promise(ok=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=ok;document.body.append(e)});
 (async()=>{const hasil=[];
- await Promise.all([muatData('js/08.js'),muatData('js/09.js')]);
+ await Promise.all([muatData('js/08.js?v=5'),muatData('js/09.js?v=5')]);
  for(const[nama,len,putar,b64]of(typeof GLB=='undefined'?[]:GLB)){try{
   const buf=await new Response(new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const g=await new Promise((ok,no)=>new T.GLTFLoader().parse(buf,'',ok,no)),m=g.scene,dalam=new T.Group(),obj=new T.Group();
